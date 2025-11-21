@@ -14,9 +14,9 @@ class SettingsViewModel(
     private val routineRepository: RoutineRepository
 ) : ViewModel() {
 
-    fun saveUserSettings(wakeUpTime: LocalTime, bedTime: LocalTime) {
+    fun saveUserSettings(wakeUpTime: LocalTime, bedTime: LocalTime, is24HourFormat: Boolean) {
         viewModelScope.launch {
-            routineRepository.updateUserSettings(UserSettings(wakeUpTime = wakeUpTime, bedTime = bedTime))
+            routineRepository.updateUserSettings(UserSettings(wakeUpTime = wakeUpTime, bedTime = bedTime, is24HourFormat = is24HourFormat))
         }
     }
 

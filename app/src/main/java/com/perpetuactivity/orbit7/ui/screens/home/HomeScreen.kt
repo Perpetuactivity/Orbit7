@@ -1,6 +1,8 @@
 package com.perpetuactivity.orbit7.ui.screens.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,8 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -22,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,7 +35,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.perpetuactivity.orbit7.data.model.Routine
 import com.perpetuactivity.orbit7.data.model.UserSettings
 import com.perpetuactivity.orbit7.ui.AppViewModelProvider
+import com.perpetuactivity.orbit7.ui.components.DailyCircleChart
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun HomeScreen(
@@ -56,7 +64,7 @@ fun HomeScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(150.dp),
+                    .height(100.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 )
@@ -72,13 +80,41 @@ fun HomeScreen(
                     )
                     Text(
                         text = status,
-                        style = MaterialTheme.typography.displayMedium,
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+            
+            // Daily Circle Chart
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(250.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                DailyCircleChart(
+                    routines = todayRoutines,
+                    userSettings = userSettings,
+                    modifier = Modifier.size(250.dp)
+                )
+            }
+            
+            // Legend
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                LegendItem(color = Color(0xFF1A237E), label = "Sleep")
+                Spacer(modifier = Modifier.width(16.dp))
+                LegendItem(color = Color(0xFF4CAF50), label = "Routine")
+                Spacer(modifier = Modifier.width(16.dp))
+                LegendItem(color = Color(0xFFEEEEEE), label = "Free")
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Navigation Buttons
             Row(
@@ -93,7 +129,7 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Text(
                 text = "Today's Routines",
@@ -111,7 +147,11 @@ fun HomeScreen(
                     }
                 } else {
                     items(todayRoutines.sortedBy { it.startTime }) { routine ->
-                        RoutineItem(routine = routine, now = now)
+                        RoutineItem(
+                            routine = routine, 
+                            now = now,
+                            is24Hour = userSettings?.is24HourFormat ?: true
+                        )
                     }
                 }
             }
@@ -120,7 +160,21 @@ fun HomeScreen(
 }
 
 @Composable
-fun RoutineItem(routine: Routine, now: LocalTime) {
+fun LegendItem(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(text = label, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+fun RoutineItem(routine: Routine, now: LocalTime, is24Hour: Boolean) {
     val isPast = now.isAfter(routine.endTime)
     val isCurrent = now.isAfter(routine.startTime) && now.isBefore(routine.endTime)
     
@@ -131,6 +185,9 @@ fun RoutineItem(routine: Routine, now: LocalTime) {
     } else {
         MaterialTheme.colorScheme.surface
     }
+    
+    val pattern = if (is24Hour) "HH:mm" else "hh:mm a"
+    val formatter = DateTimeFormatter.ofPattern(pattern)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -151,7 +208,7 @@ fun RoutineItem(routine: Routine, now: LocalTime) {
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${routine.startTime} - ${routine.endTime}",
+                    text = "${routine.startTime.format(formatter)} - ${routine.endTime.format(formatter)}",
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -169,22 +226,14 @@ fun RoutineItem(routine: Routine, now: LocalTime) {
 fun calculateStatus(now: LocalTime, settings: UserSettings?, routines: List<Routine>): String {
     if (settings == null) return "Loading..."
     
-    // Check sleep time
-    // Handle midnight crossing logic if needed, but for simplicity:
-    // If bedTime < wakeUpTime (e.g. 23:00 to 07:00), then sleeping if now >= 23:00 OR now < 07:00
-    // If bedTime > wakeUpTime (unlikely for sleep), then sleeping if now >= bedTime AND now < wakeUpTime
-    
     val isSleeping = if (settings.bedTime.isAfter(settings.wakeUpTime)) {
-        // e.g. Sleep 13:00, Wake 15:00 (Siesta?)
         now.isAfter(settings.bedTime) && now.isBefore(settings.wakeUpTime)
     } else {
-        // Normal case: Sleep 23:00, Wake 07:00
         now.isAfter(settings.bedTime) || now.isBefore(settings.wakeUpTime)
     }
     
     if (isSleeping) return "Sleeping"
     
-    // Check routines
     val currentRoutine = routines.find { 
         now.isAfter(it.startTime) && now.isBefore(it.endTime) 
     }
