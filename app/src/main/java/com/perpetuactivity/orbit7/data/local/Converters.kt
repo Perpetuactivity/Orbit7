@@ -1,6 +1,7 @@
 package com.perpetuactivity.orbit7.data.local
 
 import androidx.room.TypeConverter
+import com.perpetuactivity.orbit7.data.model.ClockPosition
 import java.time.DayOfWeek
 import java.time.LocalTime
 
@@ -23,5 +24,15 @@ class Converters {
     @TypeConverter
     fun dayOfWeekToString(day: DayOfWeek?): String? {
         return day?.name
+    }
+
+    @TypeConverter
+    fun fromClockPosition(value: String?): ClockPosition? {
+        return value?.let { ClockPosition.valueOf(it) }
+    }
+
+    @TypeConverter
+    fun clockPositionToString(position: ClockPosition?): String? {
+        return position?.name
     }
 }

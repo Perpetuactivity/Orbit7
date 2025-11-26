@@ -17,8 +17,14 @@ interface RoutineDao {
     @Query("SELECT * FROM routines WHERE dayOfWeek = :day ORDER BY startTime ASC")
     fun getRoutinesByDay(day: DayOfWeek): Flow<List<Routine>>
 
+    @Query("SELECT * FROM routines WHERE id = :id")
+    fun getRoutine(id: Int): Flow<Routine>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRoutine(routine: Routine)
+
+    @androidx.room.Update
+    suspend fun updateRoutine(routine: Routine)
 
     @Delete
     suspend fun deleteRoutine(routine: Routine)

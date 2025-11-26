@@ -60,6 +60,16 @@ fun DailyCircleChart(
                 var sweepAngle = endAngle - startAngle
                 if (sweepAngle < 0) sweepAngle += 360f
 
+                // Draw light background
+                drawArc(
+                    color = sleepColor.copy(alpha = 0.2f),
+                    startAngle = startAngle,
+                    sweepAngle = sweepAngle,
+                    useCenter = true,
+                    topLeft = Offset(center.x - (radius - strokeWidth / 2), center.y - (radius - strokeWidth / 2)),
+                    size = Size((radius - strokeWidth / 2) * 2, (radius - strokeWidth / 2) * 2)
+                )
+
                 drawArc(
                     color = sleepColor,
                     startAngle = startAngle,
@@ -77,6 +87,16 @@ fun DailyCircleChart(
                 val endAngle = timeToAngle(routine.endTime)
                 var sweepAngle = endAngle - startAngle
                 if (sweepAngle < 0) sweepAngle += 360f
+
+                // Draw light background
+                drawArc(
+                    color = routineColor.copy(alpha = 0.2f),
+                    startAngle = startAngle,
+                    sweepAngle = sweepAngle,
+                    useCenter = true,
+                    topLeft = Offset(center.x - (radius - strokeWidth / 2), center.y - (radius - strokeWidth / 2)),
+                    size = Size((radius - strokeWidth / 2) * 2, (radius - strokeWidth / 2) * 2)
+                )
 
                 drawArc(
                     color = routineColor,

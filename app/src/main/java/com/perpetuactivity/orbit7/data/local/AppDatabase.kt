@@ -8,7 +8,7 @@ import androidx.room.TypeConverters
 import com.perpetuactivity.orbit7.data.model.Routine
 import com.perpetuactivity.orbit7.data.model.UserSettings
 
-@Database(entities = [Routine::class, UserSettings::class], version = 2, exportSchema = false)
+@Database(entities = [Routine::class, UserSettings::class], version = 3, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun routineDao(): RoutineDao

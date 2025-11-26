@@ -10,7 +10,9 @@ import java.time.DayOfWeek
 interface RoutineRepository {
     fun getAllRoutines(): Flow<List<Routine>>
     fun getRoutinesByDay(day: DayOfWeek): Flow<List<Routine>>
+    fun getRoutine(id: Int): Flow<Routine>
     suspend fun insertRoutine(routine: Routine)
+    suspend fun updateRoutine(routine: Routine)
     suspend fun deleteRoutine(routine: Routine)
     
     fun getUserSettings(): Flow<UserSettings?>
@@ -25,7 +27,11 @@ class OfflineRoutineRepository(
     
     override fun getRoutinesByDay(day: DayOfWeek): Flow<List<Routine>> = routineDao.getRoutinesByDay(day)
     
+    override fun getRoutine(id: Int): Flow<Routine> = routineDao.getRoutine(id)
+
     override suspend fun insertRoutine(routine: Routine) = routineDao.insertRoutine(routine)
+
+    override suspend fun updateRoutine(routine: Routine) = routineDao.updateRoutine(routine)
     
     override suspend fun deleteRoutine(routine: Routine) = routineDao.deleteRoutine(routine)
     

@@ -9,5 +9,6 @@ data class UserSettings(
     @PrimaryKey val id: Int = 1,
     val wakeUpTime: LocalTime = LocalTime.of(7, 0),
     val bedTime: LocalTime = LocalTime.of(23, 0),
-    val is24HourFormat: Boolean = true
+    val is24HourFormat: Boolean = true,
+    val clockPosition: ClockPosition = ClockPosition.OVERLAY_CENTER
 )

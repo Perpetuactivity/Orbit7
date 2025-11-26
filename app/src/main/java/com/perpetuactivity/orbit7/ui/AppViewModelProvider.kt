@@ -8,6 +8,7 @@ import com.perpetuactivity.orbit7.Orbit7Application
 import com.perpetuactivity.orbit7.ui.screens.home.HomeViewModel
 import com.perpetuactivity.orbit7.ui.screens.schedule.ScheduleViewModel
 import com.perpetuactivity.orbit7.ui.screens.settings.SettingsViewModel
+import com.perpetuactivity.orbit7.ui.screens.addroutine.AddRoutineViewModel
 
 object AppViewModelProvider {
     val Factory = viewModelFactory {
@@ -19,6 +20,9 @@ object AppViewModelProvider {
         }
         initializer {
             ScheduleViewModel(orbit7Application().container.routineRepository)
+        }
+        initializer {
+            AddRoutineViewModel(orbit7Application().container.routineRepository)
         }
     }
 }

@@ -4,19 +4,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
+//import androidx.compose.material3.ExposedDropdownMenuBoxScope.menuAnchor
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
+//import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -39,14 +42,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.perpetuactivity.orbit7.data.model.RoutineType
+import com.perpetuactivity.orbit7.data.model.ClockPosition
 import com.perpetuactivity.orbit7.ui.AppViewModelProvider
 import com.perpetuactivity.orbit7.ui.screens.home.HomeViewModel
 import kotlinx.coroutines.launch
-import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -63,6 +64,7 @@ fun SettingsScreen(
     var wakeUpTime by remember { mutableStateOf(LocalTime.of(7, 0)) }
     var bedTime by remember { mutableStateOf(LocalTime.of(23, 0)) }
     var is24HourFormat by remember { mutableStateOf(true) }
+    var clockPosition by remember { mutableStateOf(ClockPosition.OVERLAY_CENTER) }
 
     // Initialize state when settings are loaded
     LaunchedEffect(currentSettings) {
@@ -70,24 +72,18 @@ fun SettingsScreen(
             wakeUpTime = it.wakeUpTime
             bedTime = it.bedTime
             is24HourFormat = it.is24HourFormat
+            clockPosition = it.clockPosition
         }
     }
 
-    var routineTitle by remember { mutableStateOf("") }
-    var routineDay by remember { mutableStateOf(DayOfWeek.MONDAY) }
-    var routineStart by remember { mutableStateOf(LocalTime.of(9, 0)) }
-    var routineEnd by remember { mutableStateOf(LocalTime.of(10, 0)) }
-    var routineType by remember { mutableStateOf(RoutineType.OTHER) }
-    var expandedDay by remember { mutableStateOf(false) }
-    var expandedType by remember { mutableStateOf(false) }
+    var expandedClockPos by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     var showWakeUpPicker by remember { mutableStateOf(false) }
     var showBedTimePicker by remember { mutableStateOf(false) }
-    var showRoutineStartPicker by remember { mutableStateOf(false) }
-    var showRoutineEndPicker by remember { mutableStateOf(false) }
 
     if (showWakeUpPicker) {
         TimePickerDialog(
@@ -111,28 +107,7 @@ fun SettingsScreen(
             }
         )
     }
-    if (showRoutineStartPicker) {
-        TimePickerDialog(
-            onDismissRequest = { showRoutineStartPicker = false },
-            initialTime = routineStart,
-            is24Hour = is24HourFormat,
-            onConfirm = {
-                routineStart = it
-                showRoutineStartPicker = false
-            }
-        )
-    }
-    if (showRoutineEndPicker) {
-        TimePickerDialog(
-            onDismissRequest = { showRoutineEndPicker = false },
-            initialTime = routineEnd,
-            is24Hour = is24HourFormat,
-            onConfirm = {
-                routineEnd = it
-                showRoutineEndPicker = false
-            }
-        )
-    }
+
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -159,6 +134,46 @@ fun SettingsScreen(
                 )
             }
 
+            // Clock Position Dropdown
+            ExposedDropdownMenuBox(
+                expanded = expandedClockPos,
+                onExpandedChange = { expandedClockPos = !expandedClockPos }
+            ) {
+                TextField(
+                    value = when(clockPosition) {
+                        ClockPosition.OVERLAY_CENTER -> "Center (Overlay)"
+                        ClockPosition.ABOVE_CHART -> "Above Chart"
+                        ClockPosition.BELOW_CHART -> "Below Chart"
+                    },
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Digital Clock Position") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedClockPos) },
+                    colors = ExposedDropdownMenuDefaults.textFieldColors(),
+                    modifier = Modifier.menuAnchor().fillMaxWidth()
+                )
+                ExposedDropdownMenu(
+                    expanded = expandedClockPos,
+                    onDismissRequest = { expandedClockPos = false }
+                ) {
+                    ClockPosition.entries.forEach { pos ->
+                        DropdownMenuItem(
+                            text = { 
+                                Text(when(pos) {
+                                    ClockPosition.OVERLAY_CENTER -> "Center (Overlay)"
+                                    ClockPosition.ABOVE_CHART -> "Above Chart"
+                                    ClockPosition.BELOW_CHART -> "Below Chart"
+                                }) 
+                            },
+                            onClick = {
+                                clockPosition = pos
+                                expandedClockPos = false
+                            }
+                        )
+                    }
+                }
+            }
+
             TimeInputDisplay(
                 label = "Wake Up Time",
                 time = wakeUpTime,
@@ -173,133 +188,35 @@ fun SettingsScreen(
                 onClick = { showBedTimePicker = true }
             )
 
-            Button(onClick = {
-                try {
-                    viewModel.saveUserSettings(wakeUpTime, bedTime, is24HourFormat)
-                    scope.launch {
-                        snackbarHostState.showSnackbar("Settings saved")
-                    }
-                } catch (e: Exception) {
-                    scope.launch {
-                        snackbarHostState.showSnackbar("Error saving settings")
-                    }
-                }
-            }) {
-                Text("Save Settings")
-            }
-
-            HorizontalDivider()
-
-            Text("Add Routine", style = MaterialTheme.typography.headlineMedium)
-
-            OutlinedTextField(
-                value = routineTitle,
-                onValueChange = { routineTitle = it },
-                label = { Text("Title") },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // Day of Week Dropdown
-            ExposedDropdownMenuBox(
-                expanded = expandedDay,
-                onExpandedChange = { expandedDay = !expandedDay }
-            ) {
-                TextField(
-                    value = routineDay.name,
-                    onValueChange = {},
-                    readOnly = true,
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedDay) },
-                    colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                    modifier = Modifier.menuAnchor().fillMaxWidth()
-                )
-                ExposedDropdownMenu(
-                    expanded = expandedDay,
-                    onDismissRequest = { expandedDay = false }
-                ) {
-                    DayOfWeek.values().forEach { day ->
-                        DropdownMenuItem(
-                            text = { Text(day.name) },
-                            onClick = {
-                                routineDay = day
-                                expandedDay = false
-                            }
-                        )
-                    }
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth()) {
-                TimeInputDisplay(
-                    label = "Start",
-                    time = routineStart,
-                    is24Hour = is24HourFormat,
-                    onClick = { showRoutineStartPicker = true },
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                TimeInputDisplay(
-                    label = "End",
-                    time = routineEnd,
-                    is24Hour = is24HourFormat,
-                    onClick = { showRoutineEndPicker = true },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Type Dropdown
-            ExposedDropdownMenuBox(
-                expanded = expandedType,
-                onExpandedChange = { expandedType = !expandedType }
-            ) {
-                TextField(
-                    value = routineType.name,
-                    onValueChange = {},
-                    readOnly = true,
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedType) },
-                    colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                    modifier = Modifier.menuAnchor().fillMaxWidth()
-                )
-                ExposedDropdownMenu(
-                    expanded = expandedType,
-                    onDismissRequest = { expandedType = false }
-                ) {
-                    RoutineType.values().forEach { type ->
-                        DropdownMenuItem(
-                            text = { Text(type.name) },
-                            onClick = {
-                                routineType = type
-                                expandedType = false
-                            }
-                        )
-                    }
-                }
-            }
-
             Button(
                 onClick = {
-                    try {
-                        viewModel.addRoutine(
-                            routineTitle,
-                            routineDay,
-                            routineStart,
-                            routineEnd,
-                            routineType
-                        )
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Routine added")
-                        }
-                        // Reset fields
-                        routineTitle = ""
-                    } catch (e: Exception) {
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Error adding routine")
+                    isLoading = true
+                    scope.launch {
+                        try {
+                            viewModel.saveUserSettings(wakeUpTime, bedTime, is24HourFormat, clockPosition)
+                            snackbarHostState.showSnackbar("Settings saved")
+                            onNavigateBack()
+                        } catch (e: Exception) {
+                            snackbarHostState.showSnackbar("Error saving settings")
+                        } finally {
+                            isLoading = false
                         }
                     }
                 },
+                enabled = !isLoading,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Add Routine")
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Text("Save Settings")
+                }
             }
+
+
 
             Button(onClick = onNavigateBack) {
                 Text("Back to Home")

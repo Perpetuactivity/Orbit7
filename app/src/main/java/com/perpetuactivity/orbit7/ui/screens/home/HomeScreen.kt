@@ -1,6 +1,7 @@
 package com.perpetuactivity.orbit7.ui.screens.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.perpetuactivity.orbit7.data.model.ClockPosition
 import com.perpetuactivity.orbit7.data.model.Routine
 import com.perpetuactivity.orbit7.data.model.UserSettings
 import com.perpetuactivity.orbit7.ui.AppViewModelProvider
@@ -43,7 +45,9 @@ import java.time.format.DateTimeFormatter
 fun HomeScreen(
     viewModel: HomeViewModel = viewModel(factory = AppViewModelProvider.Factory),
     onNavigateToSettings: () -> Unit,
-    onNavigateToSchedule: () -> Unit
+    onNavigateToSchedule: () -> Unit,
+    onNavigateToAddRoutine: () -> Unit,
+    onNavigateToEditRoutine: (Int) -> Unit
 ) {
     val todayRoutines by viewModel.todayRoutines.collectAsState()
     val userSettings by viewModel.userSettings.collectAsState()
@@ -51,6 +55,10 @@ fun HomeScreen(
     val now = LocalTime.now()
     val status = remember(now, userSettings, todayRoutines) {
         calculateStatus(now, userSettings, todayRoutines)
+    }
+    
+    val nextEvent = remember(now, userSettings, todayRoutines) {
+        getNextEvent(now, userSettings, todayRoutines)
     }
 
     Scaffold { innerPadding ->
@@ -87,6 +95,54 @@ fun HomeScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+
+            // Next Task Card
+            if (nextEvent != null) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Next",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Text(
+                                text = nextEvent.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = nextEvent.startTime.format(DateTimeFormatter.ofPattern("HH:mm")),
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            
+            // Clock Above Chart
+            if (userSettings?.clockPosition == ClockPosition.ABOVE_CHART) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    DigitalClock(now)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             
             // Daily Circle Chart
             Box(
@@ -100,6 +156,22 @@ fun HomeScreen(
                     userSettings = userSettings,
                     modifier = Modifier.size(250.dp)
                 )
+                
+                // Digital Clock Overlay
+                if (userSettings?.clockPosition == ClockPosition.OVERLAY_CENTER || userSettings?.clockPosition == null) {
+                    DigitalClock(now)
+                }
+            }
+
+            // Clock Below Chart
+            if (userSettings?.clockPosition == ClockPosition.BELOW_CHART) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    DigitalClock(now)
+                }
             }
             
             // Legend
@@ -127,6 +199,9 @@ fun HomeScreen(
                 Button(onClick = onNavigateToSchedule) {
                     Text("Schedule")
                 }
+                Button(onClick = onNavigateToAddRoutine) {
+                    Text("Add Routine")
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -150,7 +225,8 @@ fun HomeScreen(
                         RoutineItem(
                             routine = routine, 
                             now = now,
-                            is24Hour = userSettings?.is24HourFormat ?: true
+                            is24Hour = userSettings?.is24HourFormat ?: true,
+                            onClick = { onNavigateToEditRoutine(routine.id) }
                         )
                     }
                 }
@@ -174,7 +250,7 @@ fun LegendItem(color: Color, label: String) {
 }
 
 @Composable
-fun RoutineItem(routine: Routine, now: LocalTime, is24Hour: Boolean) {
+fun RoutineItem(routine: Routine, now: LocalTime, is24Hour: Boolean, onClick: () -> Unit) {
     val isPast = now.isAfter(routine.endTime)
     val isCurrent = now.isAfter(routine.startTime) && now.isBefore(routine.endTime)
     
@@ -190,7 +266,9 @@ fun RoutineItem(routine: Routine, now: LocalTime, is24Hour: Boolean) {
     val formatter = DateTimeFormatter.ofPattern(pattern)
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
         colors = CardDefaults.cardColors(containerColor = cardColor),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isCurrent) 4.dp else 1.dp)
     ) {
@@ -223,6 +301,17 @@ fun RoutineItem(routine: Routine, now: LocalTime, is24Hour: Boolean) {
     }
 }
 
+@Composable
+fun DigitalClock(time: LocalTime, modifier: Modifier = Modifier) {
+    Text(
+        text = time.format(DateTimeFormatter.ofPattern("HH:mm")),
+        style = MaterialTheme.typography.displayMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier
+    )
+}
+
 fun calculateStatus(now: LocalTime, settings: UserSettings?, routines: List<Routine>): String {
     if (settings == null) return "Loading..."
     
@@ -243,4 +332,24 @@ fun calculateStatus(now: LocalTime, settings: UserSettings?, routines: List<Rout
     }
     
     return "Free Time"
+}
+
+data class EventInfo(val title: String, val startTime: LocalTime)
+
+fun getNextEvent(now: LocalTime, settings: UserSettings?, routines: List<Routine>): EventInfo? {
+    if (settings == null) return null
+    
+    val candidates = mutableListOf<EventInfo>()
+    routines.forEach { candidates.add(EventInfo(it.title, it.startTime)) }
+    candidates.add(EventInfo("Sleep", settings.bedTime))
+    
+    // Filter for events after now
+    val futureEvents = candidates.filter { it.startTime.isAfter(now) }
+    
+    return if (futureEvents.isNotEmpty()) {
+        futureEvents.minByOrNull { it.startTime }
+    } else {
+        // If no events left today, return the earliest event of the day (tomorrow)
+        candidates.minByOrNull { it.startTime }
+    }
 }
