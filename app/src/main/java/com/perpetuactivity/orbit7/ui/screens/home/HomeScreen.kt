@@ -38,6 +38,13 @@ import com.perpetuactivity.orbit7.data.model.Routine
 import com.perpetuactivity.orbit7.data.model.UserSettings
 import com.perpetuactivity.orbit7.ui.AppViewModelProvider
 import com.perpetuactivity.orbit7.ui.components.DailyCircleChart
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
+import com.perpetuactivity.orbit7.data.model.RoutineType
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -279,16 +286,27 @@ fun RoutineItem(routine: Routine, now: LocalTime, is24Hour: Boolean, onClick: ()
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text(
-                    text = routine.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Icon based on type
+                Icon(
+                    imageVector = getIconForRoutineType(routine.type),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
-                    text = "${routine.startTime.format(formatter)} - ${routine.endTime.format(formatter)}",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Spacer(modifier = Modifier.width(16.dp))
+                
+                Column {
+                    Text(
+                        text = routine.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${routine.startTime.format(formatter)} - ${routine.endTime.format(formatter)}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
             if (isCurrent) {
                 Text(
@@ -298,6 +316,15 @@ fun RoutineItem(routine: Routine, now: LocalTime, is24Hour: Boolean, onClick: ()
                 )
             }
         }
+    }
+}
+
+fun getIconForRoutineType(type: RoutineType): androidx.compose.ui.graphics.vector.ImageVector {
+    return when (type) {
+        RoutineType.HOUSEWORK -> Icons.Default.Home
+        RoutineType.SCHOOL -> Icons.Default.Info // Using Info as placeholder for School if School icon not available
+        RoutineType.WORK -> Icons.Default.Person // Using Person as placeholder for Work
+        RoutineType.OTHER -> Icons.Default.Star
     }
 }
 

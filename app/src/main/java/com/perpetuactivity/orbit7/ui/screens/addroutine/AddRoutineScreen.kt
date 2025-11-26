@@ -45,6 +45,13 @@ import com.perpetuactivity.orbit7.ui.screens.home.HomeViewModel
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalTime
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
 import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -200,7 +207,18 @@ fun AddRoutineScreen(
                 ) {
                     RoutineType.values().forEach { type ->
                         DropdownMenuItem(
-                            text = { Text(type.name) },
+                            text = { 
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = getIconForRoutineType(type),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(type.name) 
+                                }
+                            },
                             onClick = {
                                 routineType = type
                                 expandedType = false
@@ -260,6 +278,15 @@ fun AddRoutineScreen(
                 Text("Back")
             }
         }
+    }
+}
+
+fun getIconForRoutineType(type: RoutineType): androidx.compose.ui.graphics.vector.ImageVector {
+    return when (type) {
+        RoutineType.HOUSEWORK -> Icons.Default.Home
+        RoutineType.SCHOOL -> Icons.Default.Info
+        RoutineType.WORK -> Icons.Default.Person
+        RoutineType.OTHER -> Icons.Default.Star
     }
 }
 
